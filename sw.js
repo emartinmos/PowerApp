@@ -1,4 +1,4 @@
-const CACHE_NAME = 'powerlifting-pwa-v1.8.0-20261201';
+const CACHE_NAME = 'powerlifting-pwa-v1.8.1-20261201';
 
 const ASSETS = [
     './',
@@ -7,14 +7,22 @@ const ASSETS = [
     './css/styles.css',
     './js/app.js',
     './data/ejercicios.json',
-    './icons/icon.svg'
+    './icons/icon.svg',
+    './icons/apple-touch-icon.png',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './icons/icon-512-maskable.png'
 ];
 
+// Tiempo máximo de espera a la red en navegación antes de servir la caché
+const TIMEOUT_RED_MS = 3000;
+
 // 1. INSTALACIÓN: Precargar recursos y activar inmediatamente sin esperar
+// `cache: 'reload'` evita que el precache reciba copias antiguas de la caché HTTP del navegador
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then((cache) => cache.addAll(ASSETS))
+            .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
             .then(() => self.skipWaiting())
     );
 });
@@ -34,37 +42,78 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// 3. FETCH: Estrategia Network-First, falling back to Cache
-// - Intenta siempre obtener la última versión desde la red (GitHub Pages)
-// - Si hay respuesta válida, actualiza la caché dinámicamente y la devuelve
-// - Si está offline (sin cobertura en el gimnasio), devuelve el recurso de la caché
+// 3. FETCH: estrategia según el tipo de petición
+// - Navegación (HTML): Network-First con timeout. Con mala cobertura en el gimnasio
+//   no se espera más de TIMEOUT_RED_MS; se sirve la caché y la red actualiza en segundo plano.
+// - Recursos estáticos (JS, CSS, JSON, iconos): Stale-While-Revalidate. Respuesta
+//   instantánea desde caché y actualización en segundo plano. Cada release cambia
+//   CACHE_NAME, lo que precarga la versión nueva y recarga la app vía `controllerchange`.
 self.addEventListener('fetch', (event) => {
-    // Solo interceptar peticiones GET
-    if (event.request.method !== 'GET') return;
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    if (new URL(request.url).origin !== self.location.origin) return;
 
-    event.respondWith(
-        fetch(event.request)
-            .then((networkResponse) => {
-                // Si la respuesta de red es válida (200), actualizar la caché dinámicamente
-                if (networkResponse && networkResponse.status === 200) {
-                    const responseClone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, responseClone);
-                    });
-                }
-                return networkResponse;
+    if (request.mode === 'navigate') {
+        event.respondWith(networkFirstConTimeout(event));
+    } else {
+        event.respondWith(staleWhileRevalidate(event));
+    }
+});
+
+function guardarEnCache(request, response) {
+    if (!response || !response.ok || response.type !== 'basic') return Promise.resolve();
+    return caches.open(CACHE_NAME).then((cache) => cache.put(request, response));
+}
+
+function buscarNavegacionEnCache(request) {
+    return caches.match(request, { ignoreSearch: true })
+        .then((cached) => cached || caches.match('./index.html'));
+}
+
+function networkFirstConTimeout(event) {
+    const request = event.request;
+    const promesaRed = fetch(request).then((response) => {
+        event.waitUntil(guardarEnCache(request, response.clone()));
+        return response;
+    });
+    // Mantiene vivo el SW para completar la actualización aunque se haya respondido desde caché
+    event.waitUntil(promesaRed.catch(() => {}));
+
+    return new Promise((resolve) => {
+        let resuelto = false;
+        const responder = (response) => {
+            if (resuelto) return;
+            resuelto = true;
+            resolve(response);
+        };
+
+        const temporizador = setTimeout(() => {
+            buscarNavegacionEnCache(request).then((cached) => {
+                if (cached) responder(cached);
+                // Sin caché: se sigue esperando a la red
+            });
+        }, TIMEOUT_RED_MS);
+
+        promesaRed
+            .then((response) => {
+                clearTimeout(temporizador);
+                responder(response);
             })
             .catch(() => {
-                // Sin conexión (offline en el gimnasio): responder desde la caché
-                return caches.match(event.request).then((cachedResponse) => {
-                    if (cachedResponse) {
-                        return cachedResponse;
-                    }
-                    // Fallback de navegación para la SPA
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('./index.html');
-                    }
-                });
-            })
-    );
-});
+                clearTimeout(temporizador);
+                buscarNavegacionEnCache(request)
+                    .then((cached) => responder(cached || Response.error()));
+            });
+    });
+}
+
+function staleWhileRevalidate(event) {
+    const request = event.request;
+    const promesaRed = fetch(request).then((response) => {
+        event.waitUntil(guardarEnCache(request, response.clone()));
+        return response;
+    });
+    event.waitUntil(promesaRed.catch(() => {}));
+
+    return caches.match(request).then((cached) => cached || promesaRed);
+}

@@ -10,10 +10,22 @@
 // 0. CONTROL DE VERSIONES Y NOTAS DE PARCHE (CHANGELOG)
 // ============================================================
 
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const STORAGE_VERSION_LEIDA = 'ultimaVersionLeida';
 
 const NOTAS_DE_PARCHE = [
+    {
+        version: 'v1.8.1',
+        fecha: '01/12/2026',
+        titulo: 'Carga más rápida con mala cobertura e icono nativo en iOS',
+        cambios: [
+            'La app ya no se queda esperando a la red con poca cobertura: tras 3 segundos se abre la versión guardada y se actualiza en segundo plano.',
+            'Hojas de estilo, scripts, catálogo de ejercicios e iconos se cargan al instante desde caché y se renuevan solos.',
+            'Las actualizaciones descargan siempre la versión más reciente, sin copias antiguas del navegador.',
+            'Nuevo icono PNG para la pantalla de inicio en iPhone. Si ya tenías la app instalada, elimínala y vuelve a añadirla para verlo.',
+            'Iconos optimizados para Android, con versión adaptable que no recorta el disco.'
+        ]
+    },
     {
         version: 'v1.8.0',
         fecha: '01/12/2026',
