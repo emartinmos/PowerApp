@@ -10,10 +10,23 @@
 // 0. CONTROL DE VERSIONES Y NOTAS DE PARCHE (CHANGELOG)
 // ============================================================
 
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const STORAGE_VERSION_LEIDA = 'ultimaVersionLeida';
 
 const NOTAS_DE_PARCHE = [
+    {
+        version: 'v1.8.0',
+        fecha: '01/12/2026',
+        titulo: 'Copia de seguridad: exportar e importar datos',
+        cambios: [
+            'Nueva sección "Copia de seguridad" al final de la pestaña Historial.',
+            'Exportar genera un archivo JSON con tus plantillas, historial, marcas 1RM, ejercicios personalizados, competición y ajustes.',
+            'En el móvil se abre la hoja de compartir nativa para guardar la copia en Archivos, Drive o enviarla donde quieras.',
+            'Importar valida el archivo y muestra la fecha y el número de plantillas y sesiones antes de reemplazar tus datos.',
+            'Si la importación falla a mitad, tus datos anteriores se restauran automáticamente.',
+            'Mejora de seguridad: los nombres de rutinas, ejercicios y las notas técnicas se muestran escapados para evitar que un texto malicioso se ejecute como código.'
+        ]
+    },
     {
         version: 'v1.7.0',
         fecha: '23/10/2026',
@@ -456,6 +469,199 @@ function guardarMarcas1RM(marcas) {
  */
 function generarId() {
     return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+}
+
+/**
+ * Escapa texto para interpolarlo de forma segura en plantillas HTML
+ * (contenido y atributos entre comillas). Obligatorio para cualquier
+ * dato introducido por el usuario o procedente de una importación.
+ * @param {*} valor
+ * @returns {string}
+ */
+function escaparHTML(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+
+// ============================================================
+// 2b. COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR)
+// ============================================================
+
+const BACKUP_FORMATO = 'powerapp-backup';
+const BACKUP_VERSION = 1;
+const BACKUP_PREFIJO_CLAVES = 'pl_';
+const BACKUP_TAMANO_MAX = 10 * 1024 * 1024; // 10 MB
+const BACKUP_CLAVES_ARRAY = [LS_KEYS.RUTINAS, LS_KEYS.HISTORIAL, LS_KEYS.EJERCICIOS_CUSTOM];
+
+/**
+ * Devuelve todas las claves de localStorage que pertenecen a la app.
+ */
+function obtenerClavesBackup() {
+    const claves = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const clave = localStorage.key(i);
+        if (clave && clave.startsWith(BACKUP_PREFIJO_CLAVES)) claves.push(clave);
+    }
+    return claves;
+}
+
+/**
+ * Genera un archivo JSON con todos los datos de la app y lo comparte
+ * (Web Share API en móvil) o lo descarga directamente.
+ */
+async function exportarDatos() {
+    const datos = {};
+    obtenerClavesBackup().forEach((clave) => {
+        datos[clave] = localStorage.getItem(clave);
+    });
+
+    const backup = {
+        formato: BACKUP_FORMATO,
+        version: BACKUP_VERSION,
+        appVersion: APP_VERSION,
+        fecha: new Date().toISOString(),
+        datos
+    };
+
+    const nombreArchivo = `powerapp-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const contenido = JSON.stringify(backup, null, 2);
+
+    // Móvil (iOS/Android): hoja de compartir nativa para guardar en Archivos, Drive, etc.
+    try {
+        const archivo = new File([contenido], nombreArchivo, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+            await navigator.share({ files: [archivo], title: 'Copia de seguridad PowerApp' });
+            mostrarToast('Copia de seguridad exportada');
+            return;
+        }
+    } catch (error) {
+        if (error && error.name === 'AbortError') return; // El usuario canceló
+        console.warn('Web Share no disponible, se usa descarga directa:', error);
+    }
+
+    const blob = new Blob([contenido], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    mostrarToast('Copia de seguridad exportada');
+}
+
+/**
+ * Valida la estructura de un objeto de copia de seguridad.
+ * @returns {string|null} Mensaje de error o null si es válido
+ */
+function validarBackup(backup) {
+    if (!backup || typeof backup !== 'object' || backup.formato !== BACKUP_FORMATO) {
+        return 'El archivo no es una copia de seguridad válida';
+    }
+    if (typeof backup.version !== 'number' || backup.version > BACKUP_VERSION) {
+        return 'Copia creada con una versión más reciente de la app';
+    }
+    if (!backup.datos || typeof backup.datos !== 'object' || Array.isArray(backup.datos)) {
+        return 'La copia de seguridad no contiene datos';
+    }
+
+    for (const [clave, valor] of Object.entries(backup.datos)) {
+        if (!clave.startsWith(BACKUP_PREFIJO_CLAVES) || typeof valor !== 'string') {
+            return 'La copia de seguridad contiene datos no reconocidos';
+        }
+        if (BACKUP_CLAVES_ARRAY.includes(clave)) {
+            let parseado;
+            try {
+                parseado = JSON.parse(valor);
+            } catch (e) {
+                return 'La copia de seguridad está dañada';
+            }
+            if (!Array.isArray(parseado)) return 'La copia de seguridad está dañada';
+        }
+    }
+    return null;
+}
+
+/**
+ * Sustituye todos los datos de la app por los de la copia.
+ * Si falla la escritura, restaura el estado anterior.
+ */
+function aplicarBackup(backup) {
+    const clavesActuales = obtenerClavesBackup();
+    const snapshot = {};
+    clavesActuales.forEach((clave) => { snapshot[clave] = localStorage.getItem(clave); });
+
+    try {
+        clavesActuales.forEach((clave) => localStorage.removeItem(clave));
+        Object.entries(backup.datos).forEach(([clave, valor]) => localStorage.setItem(clave, valor));
+    } catch (error) {
+        console.error('Error importando copia de seguridad, restaurando datos previos:', error);
+        obtenerClavesBackup().forEach((clave) => localStorage.removeItem(clave));
+        Object.entries(snapshot).forEach(([clave, valor]) => localStorage.setItem(clave, valor));
+        mostrarToast('Error al importar: datos anteriores restaurados');
+        return;
+    }
+
+    mostrarToast('Datos importados correctamente');
+    setTimeout(() => window.location.reload(), 800);
+}
+
+/**
+ * Lee el archivo seleccionado, lo valida y pide confirmación antes de importar.
+ */
+async function importarDatosDesdeArchivo(archivo) {
+    if (!archivo) return;
+    if (archivo.size > BACKUP_TAMANO_MAX) {
+        mostrarToast('El archivo es demasiado grande');
+        return;
+    }
+
+    let backup;
+    try {
+        backup = JSON.parse(await archivo.text());
+    } catch (error) {
+        mostrarToast('No se pudo leer el archivo');
+        return;
+    }
+
+    const errorValidacion = validarBackup(backup);
+    if (errorValidacion) {
+        mostrarToast(errorValidacion);
+        return;
+    }
+
+    const datos = backup.datos;
+    const contar = (clave) => {
+        try { return (JSON.parse(datos[clave] || '[]') || []).length; } catch (e) { return 0; }
+    };
+    const fecha = backup.fecha ? formatearFecha(backup.fecha) : 'fecha desconocida';
+    const texto = `Se reemplazarán TODOS tus datos actuales por la copia del ${fecha} ` +
+        `(${contar(LS_KEYS.RUTINAS)} plantillas, ${contar(LS_KEYS.HISTORIAL)} sesiones). Esta acción no se puede deshacer.`;
+
+    mostrarConfirmacion(texto, () => aplicarBackup(backup), 'Importar', 'btn-primary');
+}
+
+function inicializarBackup() {
+    const btnExportar = document.getElementById('btn-exportar-datos');
+    const btnImportar = document.getElementById('btn-importar-datos');
+    const inputArchivo = document.getElementById('input-importar-datos');
+
+    if (btnExportar) btnExportar.addEventListener('click', exportarDatos);
+    if (btnImportar && inputArchivo) {
+        btnImportar.addEventListener('click', () => inputArchivo.click());
+        inputArchivo.addEventListener('change', () => {
+            const archivo = inputArchivo.files && inputArchivo.files[0];
+            inputArchivo.value = ''; // Permite volver a seleccionar el mismo archivo
+            importarDatosDesdeArchivo(archivo);
+        });
+    }
 }
 
 
@@ -1150,7 +1356,7 @@ function renderizar1RM() {
             <div class="tarjeta-1rm-pro">
                 <div class="tarjeta-1rm-top">
                     <span class="badge-cat ${item.tag.toLowerCase()}">${item.tag}</span>
-                    <span class="tarjeta-1rm-titulo">${item.nombre}</span>
+                    <span class="tarjeta-1rm-titulo">${escaparHTML(item.nombre)}</span>
                 </div>
                 <div class="tarjeta-1rm-stats">
                     <div class="stat-item">
@@ -1709,13 +1915,13 @@ function renderizarRutinasEntrenar() {
             const nombre = ejercicio ? ejercicio.nombre : ej.ejercicioId;
             // Nombre corto: solo la primera parte significativa
             const nombreCorto = nombre.length > 20 ? nombre.substring(0, 20) + '…' : nombre;
-            return `<span class="tarjeta-badge">${nombreCorto}</span>`;
+            return `<span class="tarjeta-badge">${escaparHTML(nombreCorto)}</span>`;
         }).join('');
 
         return `
             <div class="tarjeta" data-rutina-id="${rutina.id}">
                 <div class="tarjeta-header">
-                    <h3 class="tarjeta-titulo">${rutina.nombre}</h3>
+                    <h3 class="tarjeta-titulo">${escaparHTML(rutina.nombre)}</h3>
                 </div>
                 <p class="tarjeta-subtitulo">${numEjercicios} ejercicio${numEjercicios !== 1 ? 's' : ''}</p>
                 <div class="tarjeta-ejercicios">${badges}</div>
@@ -1832,13 +2038,13 @@ function renderizarRutinasConstructor() {
             const ejercicio = buscarEjercicioPorId(ej.ejercicioId);
             const nombre = ejercicio ? ejercicio.nombre : ej.ejercicioId;
             const nombreCorto = nombre.length > 25 ? nombre.substring(0, 25) + '…' : nombre;
-            return `<span class="tarjeta-badge">${nombreCorto}</span>`;
+            return `<span class="tarjeta-badge">${escaparHTML(nombreCorto)}</span>`;
         }).join('');
 
         return `
             <div class="tarjeta" data-rutina-id="${rutina.id}">
                 <div class="tarjeta-header">
-                    <h3 class="tarjeta-titulo">${rutina.nombre}</h3>
+                    <h3 class="tarjeta-titulo">${escaparHTML(rutina.nombre)}</h3>
                 </div>
                 <p class="tarjeta-subtitulo">${numEjercicios} ejercicio${numEjercicios !== 1 ? 's' : ''}</p>
                 <div class="tarjeta-ejercicios">${detalles}</div>
@@ -1936,7 +2142,7 @@ function renderizarHistorial() {
                     <span class="historial-fecha-mes">${fecha.mes}</span>
                 </div>
                 <div class="historial-info">
-                    <p class="historial-nombre">${sesion.rutinaNombre || 'Entrenamiento'}</p>
+                    <p class="historial-nombre">${escaparHTML(sesion.rutinaNombre || 'Entrenamiento')}</p>
                     <p class="historial-resumen">${numEjercicios} ejercicio${numEjercicios !== 1 ? 's' : ''} · ${totalSeries} series · ${sesion.volumenTotalKg || 0} kg</p>
                 </div>
                 <span class="historial-flecha">›</span>
@@ -2071,7 +2277,7 @@ function renderizarCatalogoModal() {
             <div class="catalogo-item" data-id="${ej.id}">
                 <div class="catalogo-item-icono">${icono}</div>
                 <div class="catalogo-item-info">
-                    <div class="catalogo-item-nombre">${ej.nombre}</div>
+                    <div class="catalogo-item-nombre">${escaparHTML(ej.nombre)}</div>
                     <div class="catalogo-item-cat">${nombreCat}${etiquetaBasico}${etiquetaCustom}</div>
                 </div>
                 <div class="catalogo-item-add">+</div>
@@ -2520,7 +2726,7 @@ function renderizarEjerciciosEditor() {
         return `
             <div class="ejercicio-rutina-card" data-index="${index}">
                 <div class="ejercicio-rutina-info">
-                    <div class="ejercicio-rutina-nombre">${index + 1}. ${nombre}</div>
+                    <div class="ejercicio-rutina-nombre">${index + 1}. ${escaparHTML(nombre)}</div>
                     <div class="ejercicio-rutina-detalles">
                         <span>${partesResumen.join(' · ')}</span>
                     </div>
@@ -3015,9 +3221,9 @@ function actualizarBadgesResumenSerie(card) {
             contenedorResumen.innerHTML = '';
             contenedorResumen.classList.add('oculto');
         } else {
-            let html = chipsActivos.map(tag => `<span class="badge-tag-resumen">${tag}</span>`).join('');
+            let html = chipsActivos.map(tag => `<span class="badge-tag-resumen">${escaparHTML(tag)}</span>`).join('');
             if (textoNota) {
-                html += `<span class="badge-nota-resumen">"${textoNota}"</span>`;
+                html += `<span class="badge-nota-resumen">"${escaparHTML(textoNota)}"</span>`;
             }
             contenedorResumen.innerHTML = html;
             contenedorResumen.classList.remove('oculto');
@@ -3409,7 +3615,7 @@ iniciarEntrenamiento = function(rutinaId) {
         return `
             <div class="bloque-ejercicio" data-ej-index="${indexEj}" data-ej-id="${ejInfo.id}" data-categoria="${ejInfo.categoria}">
                 <div class="bloque-ejercicio-header">
-                    <h2 class="ejercicio-nombre clickeable" data-ej-id="${ejInfo.id}" style="cursor:pointer;">${indexEj + 1}. ${ejInfo.nombre}</h2>
+                    <h2 class="ejercicio-nombre clickeable" data-ej-id="${escaparHTML(ejInfo.id)}" style="cursor:pointer;">${indexEj + 1}. ${escaparHTML(ejInfo.nombre)}</h2>
                     <span class="ejercicio-porcentaje">${texto1RMInicial}</span>
                 </div>
                 <div class="series-lista">
@@ -3534,7 +3740,7 @@ function abrirHistorialCargasEjercicio(ejercicioId) {
     const sesiones = obtenerHistorialCargasEjercicio(ejercicioId);
 
     let html = `
-        <h3 style="margin-bottom:12px; font-size:1.1rem; font-weight:700;">${nombre}</h3>
+        <h3 style="margin-bottom:12px; font-size:1.1rem; font-weight:700;">${escaparHTML(nombre)}</h3>
     `;
 
     if (sesiones.length === 0) {
@@ -3545,7 +3751,7 @@ function abrirHistorialCargasEjercicio(ejercicioId) {
                 <section class="historial-cargas-sesion">
                     <header class="historial-cargas-sesion-header">
                         <span class="historial-cargas-fecha">${ses.fechaFormateada}</span>
-                        <span class="historial-cargas-rutina">${ses.rutinaNombre}</span>
+                        <span class="historial-cargas-rutina">${escaparHTML(ses.rutinaNombre)}</span>
                     </header>
             `;
             Object.entries(ses.porTipo).forEach(([tipo, items]) => {
@@ -3974,8 +4180,8 @@ abrirDetalleSesion = function(sesionId) {
 
                 const metaHtml = tieneMeta ? `
                     <div class="detalle-serie-meta">
-                        ${tags.map(t => `<span class="badge-micro-tag">${t}</span>`).join('')}
-                        ${tieneNota ? `<span class="detalle-serie-nota">"${serie.nota.trim()}"</span>` : ''}
+                        ${tags.map(t => `<span class="badge-micro-tag">${escaparHTML(t)}</span>`).join('')}
+                        ${tieneNota ? `<span class="detalle-serie-nota">"${escaparHTML(serie.nota.trim())}"</span>` : ''}
                     </div>
                 ` : '';
 
@@ -3995,7 +4201,7 @@ abrirDetalleSesion = function(sesionId) {
 
             ejerciciosHtml += `
                 <div class="detalle-ejercicio">
-                    <h3 class="detalle-ejercicio-nombre">${ej.nombre}</h3>
+                    <h3 class="detalle-ejercicio-nombre">${escaparHTML(ej.nombre)}</h3>
                     <div class="detalle-ejercicio-series">
                         ${seriesHtml}
                     </div>
@@ -4188,7 +4394,7 @@ function renderizarCuerpoEditorSesion() {
             const tagsActuales = Array.isArray(serie.tags) ? serie.tags : [];
             const notaActual = (typeof serie.nota === 'string') ? serie.nota.trim() : '';
             const tieneDatosNota = tagsActuales.length > 0 || notaActual.length > 0;
-            const notaEscapada = notaActual.replace(/"/g, '&quot;');
+            const notaEscapada = escaparHTML(notaActual);
 
             return `
                 <div class="serie-card serie-card-edicion ${claseCard}" data-ej-idx="${ejIdx}" data-serie-idx="${serieIdx}">
@@ -4219,8 +4425,8 @@ function renderizarCuerpoEditorSesion() {
                         </div>
                     </div>
                     <div class="serie-badges-resumen ${tieneDatosNota ? '' : 'oculto'}">
-                        ${tagsActuales.map(t => `<span class="badge-tag-resumen">${t}</span>`).join('')}
-                        ${notaActual ? `<span class="badge-nota-resumen">"${notaActual}"</span>` : ''}
+                        ${tagsActuales.map(t => `<span class="badge-tag-resumen">${escaparHTML(t)}</span>`).join('')}
+                        ${notaActual ? `<span class="badge-nota-resumen">"${escaparHTML(notaActual)}"</span>` : ''}
                     </div>
                     <div class="serie-inputs">
                         <div class="campo-grupo">
@@ -4270,7 +4476,7 @@ function renderizarCuerpoEditorSesion() {
         return `
             <div class="bloque-ejercicio-edicion" data-ej-idx="${ejIdx}">
                 <div class="ejercicio-header-edicion">
-                    <h3 class="ejercicio-nombre-edicion">${ejIdx + 1}. ${ej.nombre}</h3>
+                    <h3 class="ejercicio-nombre-edicion">${ejIdx + 1}. ${escaparHTML(ej.nombre)}</h3>
                     <span class="badge-cat ${badgeCat}">${badgeTexto}</span>
                 </div>
                 <div class="ejercicio-controles-edicion">
@@ -5293,6 +5499,7 @@ async function initApp() {
     inicializar1RM();
     inicializarCalculadoraDiscos();
     inicializarChangelog();
+    inicializarBackup();
 
     // 4. Módulo Constructor de Rutinas (Parte 2)
     if (typeof inicializarConstructor === 'function') {
