@@ -6,6 +6,23 @@
 
 'use strict';
 
+import {
+    generarId,
+    escaparHTML,
+    normalizarTexto,
+    formatearFecha,
+    fechaHoy,
+    formatearMinutosSegundos,
+} from './utils.js';
+import {
+    calcularE1RM,
+    calcularPorcentaje1RM,
+    calcularPuntosIPFGL,
+    calcularPuntosDOTS,
+    DISCOS_COMPETICION,
+    calcularCargaDiscos,
+} from './formulas.js';
+
 // ============================================================
 // 0. CONTROL DE VERSIONES Y NOTAS DE PARCHE (CHANGELOG)
 // ============================================================
@@ -474,30 +491,6 @@ function obtenerRMNumero(marcas, tipo) {
  */
 function guardarMarcas1RM(marcas) {
     guardarLocalStorage(LS_KEYS.MARCAS_1RM, marcas);
-}
-
-/**
- * Genera un ID único basado en timestamp + random.
- */
-function generarId() {
-    return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
-}
-
-/**
- * Escapa texto para interpolarlo de forma segura en plantillas HTML
- * (contenido y atributos entre comillas). Obligatorio para cualquier
- * dato introducido por el usuario o procedente de una importación.
- * @param {*} valor
- * @returns {string}
- */
-function escaparHTML(valor) {
-    if (valor === null || valor === undefined) return '';
-    return String(valor)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 }
 
 
@@ -1197,27 +1190,6 @@ function inicializarSteppers() {
 // ============================================================
 
 /**
- * Calcula el 1RM estimado (e1RM) a partir de peso, repeticiones y RPE
- * utilizando la fórmula de Epley combinada con Reps en Recámara (RIR).
- * @param {number} peso - Peso movido en kg
- * @param {number} reps - Repeticiones completadas
- * @param {number} rpe - Índice de esfuerzo percibido (5-10)
- * @returns {number} e1RM redondeado al múltiplo más cercano de 0.5 kg
- */
-function calcularE1RM(peso, reps, rpe) {
-    if (!peso || peso <= 0 || !reps || reps <= 0) return 0;
-    const rpeVal = Math.min(10, Math.max(5, parseFloat(rpe) || 10));
-
-    // Si es 1 repetición a RPE 10 exacto, el e1RM es la carga levantada
-    if (reps === 1 && rpeVal === 10) return Math.round(peso * 2) / 2;
-
-    const repsEnRecamara = Math.max(0, 10 - rpeVal);
-    const repsTotalesPotenciales = reps + repsEnRecamara;
-    const e1rm = peso * (1 + repsTotalesPotenciales / 30);
-    return Math.round(e1rm * 2) / 2; // Múltiplo de 0.5 kg
-}
-
-/**
  * Recorre todas las series completadas de una sesión finalizada,
  * identifica si pertenecen a los 3 básicos y actualiza automáticamente
  * el PR Real y el e1RM si superan los valores guardados.
@@ -1413,17 +1385,6 @@ function renderizar1RM() {
 }
 
 /**
- * Calcula el porcentaje de un peso respecto al 1RM (evitando divisiones por cero).
- * @param {number} peso - Peso en kg
- * @param {number} rm - 1RM en kg
- * @returns {number} Porcentaje (0-100+)
- */
-function calcularPorcentaje1RM(peso, rm) {
-    if (!rm || rm <= 0) return 0;
-    return Math.round((peso / rm) * 1000) / 10;
-}
-
-/**
  * Determina la categoría de 1RM de un ejercicio.
  * @param {string} categoriaId - Categoría del ejercicio
  * @returns {string|null}
@@ -1504,46 +1465,6 @@ function obtenerSexoAtleta() {
 
 function guardarSexoAtleta(sexo) {
     localStorage.setItem(STORAGE_ATLETA_SEXO, sexo);
-}
-
-/**
- * Calcula IPF GL Points (Fórmula oficial IPF Classic 3-Lift).
- * @param {number} total - Total de powerlifting en kg
- * @param {number} bw - Peso corporal en kg
- * @param {'M'|'F'} sexo - Sexo biológico del atleta
- * @returns {number} Puntos IPF GL
- */
-function calcularPuntosIPFGL(total, bw, sexo = 'M') {
-    if (!total || total <= 0 || !bw || bw <= 0) return 0;
-    const esMasculino = sexo === 'M';
-    const a = esMasculino ? 1199.72839 : 610.32796;
-    const b = esMasculino ? 1025.18162 : 1045.59282;
-    const c = esMasculino ? 0.00921 : 0.03048;
-
-    const denom = a - b * Math.exp(-c * bw);
-    if (denom <= 0) return 0;
-    return (total / denom) * 100;
-}
-
-/**
- * Calcula puntos de la fórmula DOTS.
- * @param {number} total - Total en kg
- * @param {number} bw - Peso corporal en kg
- * @param {'M'|'F'} sexo - Sexo biológico ('M' o 'F')
- * @returns {number} Puntos DOTS
- */
-function calcularPuntosDOTS(total, bw, sexo = 'M') {
-    if (!total || total <= 0 || !bw || bw <= 0) return 0;
-    const esMasculino = sexo === 'M';
-    const a = esMasculino ? -0.0000010930 : -0.0000010706;
-    const b = esMasculino ? 0.0007391293 : 0.0005158568;
-    const c = esMasculino ? -0.1918759221 : -0.1126655495;
-    const d = esMasculino ? 24.0900756 : 13.6175032;
-    const e = esMasculino ? -307.75076 : -57.96288;
-
-    const denom = a * Math.pow(bw, 4) + b * Math.pow(bw, 3) + c * Math.pow(bw, 2) + d * bw + e;
-    if (denom <= 0) return 0;
-    return total * (500 / denom);
 }
 
 /**
@@ -1650,55 +1571,6 @@ function inicializar1RM() {
 // ============================================================
 // CALCULADORA VISUAL DE CARGA DE BARRA (COMPETICIÓN IPF)
 // ============================================================
-
-const DISCOS_COMPETICION = [
-    { peso: 25, clase: 'd25', color: '#E50914', texto: '25' },
-    { peso: 20, clase: 'd20', color: '#1D4ED8', texto: '20' },
-    { peso: 15, clase: 'd15', color: '#EAB308', texto: '15' },
-    { peso: 10, clase: 'd10', color: '#15803D', texto: '10' },
-    { peso: 5, clase: 'd5', color: '#F5F5F5', texto: '5' },
-    { peso: 2.5, clase: 'd2_5', color: '#212121', texto: '2.5' },
-    { peso: 1.25, clase: 'd1_25', color: '#737373', texto: '1.25' },
-    { peso: 0.5, clase: 'd0_5', color: '#525252', texto: '0.5' },
-    { peso: 0.25, clase: 'd0_25', color: '#383838', texto: '0.25' }
-];
-
-/**
- * Calcula el desglose voraz de discos para UN LADO de la barra.
- * @param {number} pesoObjetivo
- * @param {number} pesoBarra
- * @param {number} pesoCollarines
- * @returns {Object} { porLado, pesoBase, pesoTotalEfectivo, discosPorLado: Array }
- */
-function calcularCargaDiscos(pesoObjetivo, pesoBarra = 20, pesoCollarines = 5) {
-    const pesoBase = pesoBarra + pesoCollarines;
-    const pesoExcedente = Math.max(0, pesoObjetivo - pesoBase);
-    let porLado = pesoExcedente / 2;
-    let resto = porLado;
-
-    const discosPorLado = [];
-    DISCOS_COMPETICION.forEach(d => {
-        const count = Math.floor(resto / d.peso);
-        if (count > 0) {
-            discosPorLado.push({
-                ...d,
-                cantidad: count
-            });
-            resto = Math.round((resto - count * d.peso) * 1000) / 1000;
-        }
-    });
-
-    const sumaDiscosPorLado = discosPorLado.reduce((acc, cur) => acc + (cur.peso * cur.cantidad), 0);
-    const pesoTotalEfectivo = pesoBase + (sumaDiscosPorLado * 2);
-
-    return {
-        pesoObjetivo,
-        pesoBase,
-        porLado: Math.round(sumaDiscosPorLado * 100) / 100,
-        pesoTotalEfectivo: Math.round(pesoTotalEfectivo * 100) / 100,
-        discosPorLado
-    };
-}
 
 /**
  * Actualiza la interfaz del modal de carga de discos (sleeve, badges, métricas).
@@ -1855,41 +1727,6 @@ function inicializarCalculadoraDiscos() {
             }
         });
     }
-}
-
-
-// ============================================================
-// 10. FUNCIONES AUXILIARES DE FORMATO
-// ============================================================
-
-/**
- * Formatea una fecha ISO a un formato legible en español.
- * @param {string} fechaISO - Fecha en formato ISO
- * @returns {Object} { dia, mes, diaSemana, completa }
- */
-function formatearFecha(fechaISO) {
-    const fecha = new Date(fechaISO);
-    const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    const mesesLargo = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-
-    return {
-        dia: fecha.getDate(),
-        mes: meses[fecha.getMonth()],
-        mesLargo: mesesLargo[fecha.getMonth()],
-        diaSemana: dias[fecha.getDay()],
-        anio: fecha.getFullYear(),
-        completa: `${dias[fecha.getDay()]} ${fecha.getDate()} de ${mesesLargo[fecha.getMonth()]} ${fecha.getFullYear()}`,
-        corta: `${fecha.getDate()} ${meses[fecha.getMonth()]} ${fecha.getFullYear()}`
-    };
-}
-
-/**
- * Obtiene la fecha actual formateada.
- * @returns {string} Fecha legible
- */
-function fechaHoy() {
-    return formatearFecha(new Date().toISOString()).completa;
 }
 
 
@@ -2234,16 +2071,6 @@ function renderizarFiltrosCategorias() {
             renderizarCatalogoModal();
         });
     });
-}
-
-/**
- * Normaliza cadenas para búsqueda insensible a acentos y mayúsculas.
- */
-function normalizarTexto(texto) {
-    return (texto || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
 }
 
 /**
@@ -3241,15 +3068,6 @@ function actualizarBadgesResumenSerie(card) {
             contenedorResumen.classList.remove('oculto');
         }
     }
-}
-
-/**
- * Formatea segundos a formato MM:SS.
- */
-function formatearMinutosSegundos(totalSegundos) {
-    const minutos = Math.floor(totalSegundos / 60);
-    const segundos = totalSegundos % 60;
-    return `${minutos}:${segundos < 10 ? '0' : ''}${segundos}`;
 }
 
 /**
