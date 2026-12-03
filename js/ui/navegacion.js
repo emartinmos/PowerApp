@@ -1,10 +1,10 @@
+import { actualizarTabla1RM } from '../marcas.js';
+import { renderizarMeetDay } from '../competicion.js';
+import { renderizarGraficaEvolucion } from '../evolucion.js';
 import {
     renderizarRutinasEntrenar,
     renderizarRutinasConstructor,
-    renderizarMeetDay,
     renderizarHistorial,
-    actualizarTabla1RM,
-    renderizarGraficaEvolucion,
 } from '../app.js';
 
 // IDs de las vistas principales accesibles desde el bottom nav
