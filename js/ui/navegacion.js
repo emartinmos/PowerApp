@@ -1,11 +1,9 @@
 import { actualizarTabla1RM } from '../marcas.js';
 import { renderizarMeetDay } from '../competicion.js';
 import { renderizarGraficaEvolucion } from '../evolucion.js';
-import {
-    renderizarRutinasEntrenar,
-    renderizarRutinasConstructor,
-    renderizarHistorial,
-} from '../app.js';
+import { renderizarRutinasEntrenar } from '../entrenamiento.js';
+import { renderizarRutinasConstructor } from '../constructor.js';
+import { renderizarHistorial } from '../historial.js';
 
 // IDs de las vistas principales accesibles desde el bottom nav
 export const VISTAS_NAV = ['vista-entrenar', 'vista-constructor', 'vista-competicion', 'vista-historial'];
