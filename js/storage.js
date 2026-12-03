@@ -1,4 +1,4 @@
-import { mostrarToast } from './app.js';
+import { mostrarToast } from './ui/toast.js';
 
 export const LS_KEYS = {
     RUTINAS: 'pl_rutinas',

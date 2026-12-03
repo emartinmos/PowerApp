@@ -26,13 +26,6 @@ class FakeStorage {
 }
 
 globalThis.localStorage = new FakeStorage();
-// Stub mínimo mientras storage.js importa mostrarToast desde app.js (se salda en Task 5).
-if (typeof globalThis.document === 'undefined') {
-    globalThis.document = { readyState: 'loading', addEventListener() {} };
-}
-if (typeof globalThis.window === 'undefined') {
-    globalThis.window = { addEventListener() {} };
-}
 
 const {
     LS_KEYS,
