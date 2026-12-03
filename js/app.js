@@ -5553,6 +5553,7 @@ async function initApp() {
     // 10. Inicializar selector de modo de aplicación
     inicializarModoApp();
 
+    document.documentElement.dataset.appListo = '1';
     console.log('[OK] [QA Engine] Todos los botones y eventos quedaron conectados correctamente.');
 }
 
