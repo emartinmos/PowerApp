@@ -7,7 +7,7 @@
 
 ## 2. REGLAS ESTRICTAS DE CONSUMO DE TOKENS (OBLIGATORIO)
 - **Lectura Acotada:** Lee ÚNICAMENTE los archivos especificados de forma explícita en el prompt del usuario. Queda prohibido ejecutar búsquedas globales, escaneos de directorio o inspecciones recursivas por iniciativa propia.
-- **Edición Quirúrgica:** Utiliza exclusivamente herramientas de reemplazo parcial (diff / search-and-replace). NUNCA reescribas archivos enteros ni emitas bloques de código no modificados de `js/app.js`.
+- **Edición Quirúrgica:** Utiliza exclusivamente herramientas de reemplazo parcial (diff / search-and-replace). NUNCA reescribas archivos enteros ni emitas bloques de código no modificados de los módulos bajo `js/`.
 - **Cero Bucles de Herramientas:** Aplica las modificaciones solicitadas directamente en el primer intento sin entrar en ciclos de inspección o prueba automatizada.
 
 ## 3. Sistema de Diseño y UI/UX
@@ -17,5 +17,5 @@
 - **Responsive:** Layouts optimizados de forma estricta para el viewport de `393px` (iPhone 16).
 
 ## 4. Flujo de Trabajo e Interacción
-- Al finalizar cualquier modificación de código, NO actualices `APP_VERSION`, `NOTAS_DE_PARCHE` ni `sw.js` de forma automática.
+- Al finalizar cualquier modificación de código, NO actualices `APP_VERSION`, `NOTAS_DE_PARCHE` (en `js/changelog.js`) ni `sw.js` de forma automática.
 - **Pausa Obligatoria:** Detente y pregunta explícitamente al usuario: "¿Quieres que redacte las nuevas features añadidas y las insertes en el apartado de Notas de Parche?". No toches los archivos de versión hasta recibir confirmación afirmativa.
