@@ -22,6 +22,36 @@ import {
     DISCOS_COMPETICION,
     calcularCargaDiscos,
 } from './formulas.js';
+import { APP, CHIPS_TECNICOS_DISPONIBLES } from './state.js';
+import {
+    LS_KEYS,
+    leerLocalStorage,
+    guardarLocalStorage,
+    obtenerRutinas,
+    guardarRutinas,
+    obtenerHistorial,
+    guardarHistorial,
+    obtenerEjerciciosCustom,
+    guardarEjerciciosCustom,
+    normalizarMarcas1RM,
+    obtenerMarcas1RM,
+    obtenerRMNumero,
+    guardarMarcas1RM,
+    STORAGE_ATLETA_PESO,
+    STORAGE_ATLETA_SEXO,
+    obtenerPesoAtleta,
+    guardarPesoAtleta,
+    obtenerSexoAtleta,
+    guardarSexoAtleta,
+} from './storage.js';
+import {
+    EJERCICIOS_FALLBACK,
+    CATEGORIAS_FALLBACK,
+    cargarCatalogoEjercicios,
+    buscarEjercicioPorId,
+    obtenerIconoCategoria,
+    obtenerNombreCategoria,
+} from './catalogo.js';
 
 // ============================================================
 // 0. CONTROL DE VERSIONES Y NOTAS DE PARCHE (CHANGELOG)
@@ -295,206 +325,6 @@ function inicializarChangelog() {
 }
 
 // ============================================================
-// 1. ESTADO GLOBAL DE LA APLICACIÓN
-// ============================================================
-
-const APP = {
-    // Catálogo de ejercicios cargado desde JSON + personalizados
-    catalogoEjercicios: [],
-    catalogoCategorias: [],
-
-    // Estado del editor de rutina actual
-    editorRutina: {
-        id: null,           // null = nueva rutina, string = editando existente
-        ejercicios: []      // ejercicios añadidos temporalmente al editor
-    },
-
-    // Estado del entrenamiento activo
-    entrenamientoActivo: {
-        rutinaId: null,
-        rutinaNombre: '',
-        fechaInicio: null,
-        ejercicios: []      // con datos reales de cada serie
-    },
-
-    // Cronómetro de descanso
-    cronometro: {
-        intervalo: null,
-        segundosRestantes: 0,
-        segundosTotales: 300,   // 5 min por defecto
-        activo: false,
-        pausado: false
-    },
-
-    // Modal de confirmación - callback
-    confirmarCallback: null,
-
-    // Sesión seleccionada en historial para detalle/eliminar
-    sesionSeleccionadaId: null,
-
-    // Sesión cargada en modo edición
-    sesionEnEdicion: null
-};
-
-
-// ============================================================
-// 2. CLAVES Y FUNCIONES DE localStorage
-// ============================================================
-
-const LS_KEYS = {
-    RUTINAS: 'pl_rutinas',
-    HISTORIAL: 'pl_historial',
-    EJERCICIOS_CUSTOM: 'pl_ejercicios_custom',
-    MARCAS_1RM: 'pl_marcas_1rm',
-    CRONO_SONIDO: 'pl_crono_sonido',
-    COMPETICION: 'pl_meet_day',
-    APP_MODE: 'pl_app_mode'
-};
-
-// Etiquetas técnicas rápidas disponibles para micro-notas por serie
-const CHIPS_TECNICOS_DISPONIBLES = [
-    'Pausa limpia',
-    'Sticking point',
-    'Pérdida de línea',
-    'Grip al límite',
-    'Sin cinto',
-    'Muñequeras/Rodilleras'
-];
-
-// Valores iniciales limpios para las marcas 1RM (iniciadas estrictamente en 0 kg)
-const MARCAS_1RM_DEFECTO = {
-    squat: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null },
-    bench: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null },
-    deadlift: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null }
-};
-
-/**
- * Lee un valor de localStorage y lo parsea como JSON.
- * Si no existe o hay error de parseo, devuelve el valorDefecto.
- */
-function leerLocalStorage(clave, valorDefecto) {
-    try {
-        const datos = localStorage.getItem(clave);
-        if (datos === null) {
-            return valorDefecto;
-        }
-        return JSON.parse(datos);
-    } catch (error) {
-        console.warn(`Error leyendo localStorage[${clave}]:`, error);
-        return valorDefecto;
-    }
-}
-
-/**
- * Guarda un valor en localStorage serializado como JSON.
- */
-function guardarLocalStorage(clave, valor) {
-    try {
-        localStorage.setItem(clave, JSON.stringify(valor));
-    } catch (error) {
-        console.error(`Error guardando en localStorage[${clave}]:`, error);
-        mostrarToast('Error al guardar datos');
-    }
-}
-
-/**
- * Obtiene las rutinas guardadas.
- * @returns {Array} Array de objetos rutina
- */
-function obtenerRutinas() {
-    return leerLocalStorage(LS_KEYS.RUTINAS, []);
-}
-
-/**
- * Guarda el array completo de rutinas.
- */
-function guardarRutinas(rutinas) {
-    guardarLocalStorage(LS_KEYS.RUTINAS, rutinas);
-}
-
-/**
- * Obtiene el historial de sesiones completadas.
- * @returns {Array} Array de sesiones
- */
-function obtenerHistorial() {
-    return leerLocalStorage(LS_KEYS.HISTORIAL, []);
-}
-
-
-/**
- * Guarda el historial completo.
- */
-function guardarHistorial(historial) {
-    guardarLocalStorage(LS_KEYS.HISTORIAL, historial);
-}
-
-/**
- * Obtiene los ejercicios personalizados del usuario.
- * @returns {Array} Array de ejercicios custom
- */
-function obtenerEjerciciosCustom() {
-    return leerLocalStorage(LS_KEYS.EJERCICIOS_CUSTOM, []);
-}
-
-/**
- * Guarda los ejercicios personalizados.
- */
-function guardarEjerciciosCustom(ejercicios) {
-    guardarLocalStorage(LS_KEYS.EJERCICIOS_CUSTOM, ejercicios);
-}
-
-/**
- * Normaliza el objeto de marcas 1RM garantizando su esquema dual (PR y e1RM).
- */
-function normalizarMarcas1RM(marcasRaw) {
-    const base = {
-        squat: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null },
-        bench: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null },
-        deadlift: { pr: 0, e1rm: 0, fechaPR: null, fechaE1RM: null }
-    };
-    if (!marcasRaw || typeof marcasRaw !== 'object') return base;
-
-    ['squat', 'bench', 'deadlift'].forEach(k => {
-        if (typeof marcasRaw[k] === 'number') {
-            base[k].pr = marcasRaw[k] || 0;
-            base[k].e1rm = marcasRaw[k] || 0;
-        } else if (marcasRaw[k] && typeof marcasRaw[k] === 'object') {
-            base[k].pr = parseFloat(marcasRaw[k].pr) || 0;
-            base[k].e1rm = parseFloat(marcasRaw[k].e1rm) || 0;
-            base[k].fechaPR = marcasRaw[k].fechaPR || null;
-            base[k].fechaE1RM = marcasRaw[k].fechaE1RM || null;
-        }
-    });
-    return base;
-}
-
-/**
- * Obtiene las marcas 1RM del usuario normalizadas en 0 si no existen.
- * @returns {Object} { squat: { pr, e1rm, fechaPR, fechaE1RM }, ... }
- */
-function obtenerMarcas1RM() {
-    const raw = leerLocalStorage(LS_KEYS.MARCAS_1RM, null);
-    return normalizarMarcas1RM(raw);
-}
-
-/**
- * Devuelve el valor numérico representativo de 1RM para un movimiento.
- */
-function obtenerRMNumero(marcas, tipo) {
-    if (!marcas || !marcas[tipo]) return 0;
-    if (typeof marcas[tipo] === 'number') return marcas[tipo];
-    return Math.max(marcas[tipo].pr || 0, marcas[tipo].e1rm || 0);
-}
-
-/**
- * Guarda las marcas 1RM.
- */
-function guardarMarcas1RM(marcas) {
-    guardarLocalStorage(LS_KEYS.MARCAS_1RM, marcas);
-}
-
-
-// ============================================================
 // 2b. COPIA DE SEGURIDAD (EXPORTAR / IMPORTAR)
 // ============================================================
 
@@ -502,7 +332,7 @@ const BACKUP_FORMATO = 'powerapp-backup';
 const BACKUP_VERSION = 1;
 const BACKUP_PREFIJO_CLAVES = 'pl_';
 const BACKUP_TAMANO_MAX = 10 * 1024 * 1024; // 10 MB
-const BACKUP_CLAVES_ARRAY = [LS_KEYS.RUTINAS, LS_KEYS.HISTORIAL, LS_KEYS.EJERCICIOS_CUSTOM];
+const BACKUP_CLAVES_ARRAY = ['pl_rutinas', 'pl_historial', 'pl_ejercicios_custom'];
 
 /**
  * Devuelve todas las claves de localStorage que pertenecen a la app.
@@ -667,210 +497,6 @@ function inicializarBackup() {
             importarDatosDesdeArchivo(archivo);
         });
     }
-}
-
-
-// ============================================================
-// 3. CARGA DEL CATÁLOGO DE EJERCICIOS (fetch + fallback)
-// ============================================================
-
-// Fallback mínimo por si falla el fetch (los 3 básicos + algunos accesorios)
-const EJERCICIOS_FALLBACK = [
-    {
-        id: 'sq_low_bar',
-        nombre: 'Sentadilla Barra Baja (Low Bar)',
-        categoria: 'squat',
-        musculosPrincipales: ['glúteos', 'isquiotibiales', 'cuádriceps'],
-        musculosSecundarios: ['erectores espinales', 'core'],
-        equipamiento: 'barra',
-        esBasico: true,
-        notas: 'Barra apoyada sobre deltoides posteriores. Variante más común en competición.'
-    },
-    {
-        id: 'sq_high_bar',
-        nombre: 'Sentadilla Barra Alta (High Bar)',
-        categoria: 'squat',
-        musculosPrincipales: ['cuádriceps', 'glúteos'],
-        musculosSecundarios: ['isquiotibiales', 'erectores espinales', 'core'],
-        equipamiento: 'barra',
-        esBasico: true,
-        notas: 'Barra apoyada sobre trapecios superiores.'
-    },
-    {
-        id: 'sq_pausa',
-        nombre: 'Sentadilla con Pausa (Paused Squat)',
-        categoria: 'squat',
-        musculosPrincipales: ['cuádriceps', 'glúteos'],
-        musculosSecundarios: ['isquiotibiales', 'erectores espinales', 'core'],
-        equipamiento: 'barra',
-        esBasico: false,
-        notas: 'Pausa de 2-3 segundos en el punto más bajo.'
-    },
-    {
-        id: 'bp_competicion',
-        nombre: 'Press de Banca Competición (Pausa)',
-        categoria: 'bench',
-        musculosPrincipales: ['pectoral mayor', 'tríceps'],
-        musculosSecundarios: ['deltoides anterior', 'dorsal ancho'],
-        equipamiento: 'barra, banco plano',
-        esBasico: true,
-        notas: 'Barra desciende al pecho con pausa completa. Estándar IPF.'
-    },
-    {
-        id: 'bp_tng',
-        nombre: 'Press de Banca Touch and Go (TNG)',
-        categoria: 'bench',
-        musculosPrincipales: ['pectoral mayor', 'tríceps'],
-        musculosSecundarios: ['deltoides anterior', 'dorsal ancho'],
-        equipamiento: 'barra, banco plano',
-        esBasico: true,
-        notas: 'Sin pausa en el pecho: se toca y se empuja directamente.'
-    },
-    {
-        id: 'bp_close_grip',
-        nombre: 'Press de Banca Agarre Cerrado (Close Grip)',
-        categoria: 'bench',
-        musculosPrincipales: ['tríceps', 'pectoral mayor'],
-        musculosSecundarios: ['deltoides anterior'],
-        equipamiento: 'barra, banco plano',
-        esBasico: false,
-        notas: 'Mayor énfasis en tríceps. Excelente para lockout.'
-    },
-    {
-        id: 'dl_convencional',
-        nombre: 'Peso Muerto Convencional',
-        categoria: 'deadlift',
-        musculosPrincipales: ['erectores espinales', 'glúteos', 'isquiotibiales'],
-        musculosSecundarios: ['cuádriceps', 'trapecios', 'antebrazos', 'core'],
-        equipamiento: 'barra',
-        esBasico: true,
-        notas: 'Pies a la anchura de los hombros, manos por fuera.'
-    },
-    {
-        id: 'dl_sumo',
-        nombre: 'Peso Muerto Sumo',
-        categoria: 'deadlift',
-        musculosPrincipales: ['glúteos', 'cuádriceps', 'aductores'],
-        musculosSecundarios: ['isquiotibiales', 'erectores espinales', 'trapecios'],
-        equipamiento: 'barra',
-        esBasico: true,
-        notas: 'Piernas muy abiertas, manos entre las rodillas. Muy usado en competición.'
-    },
-    {
-        id: 'dl_rdl',
-        nombre: 'Peso Muerto Rumano (RDL)',
-        categoria: 'deadlift',
-        musculosPrincipales: ['isquiotibiales', 'glúteos'],
-        musculosSecundarios: ['erectores espinales', 'core'],
-        equipamiento: 'barra',
-        esBasico: false,
-        notas: 'Se baja la barra con piernas casi extendidas mediante hip hinge.'
-    },
-    {
-        id: 'acc_prensa',
-        nombre: 'Prensa de Piernas (Leg Press)',
-        categoria: 'accesorio_pierna',
-        musculosPrincipales: ['cuádriceps', 'glúteos'],
-        musculosSecundarios: ['isquiotibiales'],
-        equipamiento: 'máquina prensa',
-        esBasico: false,
-        notas: 'Excelente para acumular volumen de piernas sin estrés axial.'
-    },
-    {
-        id: 'acc_dominadas',
-        nombre: 'Dominadas (Pull-Ups)',
-        categoria: 'accesorio_espalda',
-        musculosPrincipales: ['dorsal ancho', 'redondo mayor'],
-        musculosSecundarios: ['bíceps', 'romboides', 'core'],
-        equipamiento: 'barra de dominadas',
-        esBasico: false,
-        notas: 'Ejercicio rey de espalda con peso corporal.'
-    },
-    {
-        id: 'acc_press_militar',
-        nombre: 'Press Militar (OHP)',
-        categoria: 'accesorio_hombro',
-        musculosPrincipales: ['deltoides anterior', 'deltoides medial'],
-        musculosSecundarios: ['tríceps', 'trapecios', 'core'],
-        equipamiento: 'barra',
-        esBasico: false,
-        notas: 'Press estricto de pie con barra sobre la cabeza.'
-    }
-];
-
-const CATEGORIAS_FALLBACK = [
-    { id: 'squat', nombre: 'Sentadilla (Squat)', icono: 'SQ' },
-    { id: 'bench', nombre: 'Press de Banca (Bench Press)', icono: 'BP' },
-    { id: 'deadlift', nombre: 'Peso Muerto (Deadlift)', icono: 'DL' },
-    { id: 'accesorio_pierna', nombre: 'Accesorios - Pierna', icono: 'LEG' },
-    { id: 'accesorio_espalda', nombre: 'Accesorios - Espalda', icono: 'BACK' },
-    { id: 'accesorio_pecho', nombre: 'Accesorios - Pecho', icono: 'CHEST' },
-    { id: 'accesorio_hombro', nombre: 'Accesorios - Hombro', icono: 'SHLD' },
-    { id: 'accesorio_brazo', nombre: 'Accesorios - Brazo', icono: 'ARM' },
-    { id: 'accesorio_core', nombre: 'Accesorios - Core', icono: 'CORE' },
-    { id: 'accesorio_gluteo', nombre: 'Accesorios - Glúteo', icono: 'GLUTE' }
-];
-
-/**
- * Carga el catálogo de ejercicios desde el JSON externo.
- * Si falla, usa el fallback mínimo.
- * Combina los ejercicios del JSON con los personalizados del usuario.
- */
-async function cargarCatalogoEjercicios() {
-    let datosJSON = null;
-
-    try {
-        const respuesta = await fetch('data/ejercicios.json');
-        if (!respuesta.ok) {
-            throw new Error(`HTTP ${respuesta.status}`);
-        }
-        datosJSON = await respuesta.json();
-        console.log(`[OK] Catálogo cargado: ${datosJSON.ejercicios.length} ejercicios`);
-    } catch (error) {
-        console.warn('[WARN] No se pudo cargar ejercicios.json, usando fallback:', error.message);
-        datosJSON = {
-            categorias: CATEGORIAS_FALLBACK,
-            ejercicios: EJERCICIOS_FALLBACK
-        };
-    }
-
-    // Guardar categorías
-    APP.catalogoCategorias = datosJSON.categorias || CATEGORIAS_FALLBACK;
-
-    // Combinar ejercicios del JSON con los personalizados del usuario
-    const ejerciciosCustom = obtenerEjerciciosCustom();
-    APP.catalogoEjercicios = [...datosJSON.ejercicios, ...ejerciciosCustom];
-
-    console.log(`[DATA] Total ejercicios disponibles: ${APP.catalogoEjercicios.length} (${ejerciciosCustom.length} personalizados)`);
-}
-
-/**
- * Busca un ejercicio por su ID en el catálogo completo.
- * @param {string} id - ID del ejercicio
- * @returns {Object|null} Ejercicio encontrado o null
- */
-function buscarEjercicioPorId(id) {
-    return APP.catalogoEjercicios.find(ej => ej.id === id) || null;
-}
-
-/**
- * Obtiene el icono de una categoría por su ID.
- * @param {string} categoriaId
- * @returns {string} Emoji icono
- */
-function obtenerIconoCategoria(categoriaId) {
-    const cat = APP.catalogoCategorias.find(c => c.id === categoriaId);
-    return cat ? cat.icono : 'ACC';
-}
-
-/**
- * Obtiene el nombre de una categoría por su ID.
- * @param {string} categoriaId
- * @returns {string}
- */
-function obtenerNombreCategoria(categoriaId) {
-    const cat = APP.catalogoCategorias.find(c => c.id === categoriaId);
-    return cat ? cat.nombre : categoriaId;
 }
 
 
@@ -1046,7 +672,7 @@ let toastTimeout = null;
  * @param {string} mensaje - Texto a mostrar
  * @param {number} duracion - Milisegundos (por defecto 2500)
  */
-function mostrarToast(mensaje, duracion = 2500) {
+export function mostrarToast(mensaje, duracion = 2500) {
     const toast = document.getElementById('toast');
     const toastMensaje = document.getElementById('toast-mensaje');
     if (!toast || !toastMensaje) return;
@@ -1446,26 +1072,6 @@ function actualizarTabla1RM() {
 // ============================================================
 // COEFICIENTES OFICIALES DE COMPETICIÓN (IPF GL & DOTS)
 // ============================================================
-
-const STORAGE_ATLETA_PESO = 'pl_atleta_peso';
-const STORAGE_ATLETA_SEXO = 'pl_atleta_sexo';
-
-function obtenerPesoAtleta() {
-    const val = localStorage.getItem(STORAGE_ATLETA_PESO);
-    return val ? parseFloat(val) : 83;
-}
-
-function guardarPesoAtleta(peso) {
-    localStorage.setItem(STORAGE_ATLETA_PESO, peso);
-}
-
-function obtenerSexoAtleta() {
-    return localStorage.getItem(STORAGE_ATLETA_SEXO) || 'M';
-}
-
-function guardarSexoAtleta(sexo) {
-    localStorage.setItem(STORAGE_ATLETA_SEXO, sexo);
-}
 
 /**
  * Actualiza los paneles visuales de IPF GL y DOTS en la vista de 1RM.
