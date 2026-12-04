@@ -1,4 +1,4 @@
-const CACHE_NAME = 'powerlifting-pwa-v1.8.1-20261201';
+const CACHE_NAME = 'powerlifting-pwa-v1.9.0-20261204';
 
 const ASSETS = [
     './',

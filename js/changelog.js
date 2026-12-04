@@ -1,7 +1,17 @@
-export const APP_VERSION = '1.8.1';
+export const APP_VERSION = '1.9.0';
 export const STORAGE_VERSION_LEIDA = 'ultimaVersionLeida';
 
 export const NOTAS_DE_PARCHE = [
+    {
+        version: 'v1.9.0',
+        fecha: '04/12/2026',
+        titulo: 'Mantenimiento interno y corrección de métricas en directo',
+        cambios: [
+            'Reorganización interna de la aplicación en módulos independientes para facilitar mejoras y mantenimiento, sin cambios visibles en la interfaz.',
+            'El pie de cada ejercicio durante el entrenamiento activo (1RME y Tonelaje) ahora se actualiza al instante al marcar o desmarcar cada serie.',
+            'El cálculo de 1RME en directo usa ahora la misma fórmula que la Tabla 1RM y la gráfica de evolución.'
+        ]
+    },
     {
         version: 'v1.8.1',
         fecha: '01/12/2026',
