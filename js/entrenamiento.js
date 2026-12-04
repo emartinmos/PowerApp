@@ -7,7 +7,7 @@ import {
     obtenerRMNumero,
 } from './storage.js';
 import { buscarEjercicioPorId } from './catalogo.js';
-import { calcularPorcentaje1RM } from './formulas.js';
+import { calcularE1RM, calcularPorcentaje1RM } from './formulas.js';
 import { generarId, escaparHTML, formatearFecha, fechaHoy } from './utils.js';
 import { mostrarToast } from './ui/toast.js';
 import { mostrarConfirmacion } from './ui/confirmar.js';
@@ -328,21 +328,10 @@ export function actualizarFooterEjercicio(bloque) {
         const completada = fila.classList.contains('completada');
         const peso = parseFloat(fila.querySelector('.input-peso')?.value) || 0;
         const reps = parseInt(fila.querySelector('.input-reps')?.value, 10) || 0;
-        const rpe = parseFloat(fila.querySelector('.input-rpe')?.value) || 0;
+        const rpe = parseFloat(fila.querySelector('.input-rpe')?.value) || 10;
 
         if (completada && peso > 0 && reps > 0) {
-            // Calcular 1RM estimado (Epley) ajustado por RPE si está disponible
-            let e1rm = peso * (1 + reps / 30);
-
-            // Ajuste por RPE (basado en tabla RPE-RIR)
-            if (rpe >= 5 && rpe <= 10) {
-                const rir = 10 - rpe;
-                // Fórmula de ajuste aproximada: e1rm / (1 + rir/30)
-                // o usar tabla estándar: 100% = RPE10, 97.5% = RPE9.5, 95% = RPE9, etc.
-                const rpeFactor = 1 - (rir * 0.025); // 2.5% por RIR
-                e1rm = e1rm * rpeFactor;
-            }
-
+            const e1rm = calcularE1RM(peso, reps, rpe);
             if (e1rm > max1RME) max1RME = e1rm;
             tonelajeTotal += (peso * reps);
         }
@@ -353,7 +342,7 @@ export function actualizarFooterEjercicio(bloque) {
     const metricaTonelaje = bloque.querySelector('.metrica-tonelaje .valor');
 
     if (metrica1RME) {
-        metrica1RME.textContent = max1RME > 0 ? Math.round(max1RME) : '−';
+        metrica1RME.textContent = max1RME > 0 ? max1RME : '−';
     }
     if (metricaTonelaje) {
         metricaTonelaje.textContent = tonelajeTotal > 0 ? tonelajeTotal.toFixed(1).replace('.', ',') : '0';
@@ -582,6 +571,7 @@ export function inicializarEventosEntrenamientoActivo() {
         const fila = btnCheck.closest('.serie-fila');
         if (!fila) return;
 
+        const bloque = fila.closest('.bloque-ejercicio');
         const estaCompletada = fila.classList.contains('completada');
 
         if (!estaCompletada) {
@@ -591,8 +581,7 @@ export function inicializarEventosEntrenamientoActivo() {
             btnCheck.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
             // Si es un Top Set, recalcular e inyectar Back-offs automáticamente
-            if (fila.dataset.tipo === 'topset') {
-                const bloque = fila.closest('.bloque-ejercicio');
+            if (fila.dataset.tipo === 'topset' && bloque) {
                 const indexEj = parseInt(bloque.dataset.ejIndex ?? bloque.dataset.ejId ?? '0', 10);
                 actualizarCargasBackoffsDesdeTopSet(bloque, indexEj);
             }
@@ -611,6 +600,10 @@ export function inicializarEventosEntrenamientoActivo() {
             fila.classList.remove('completada');
             btnCheck.classList.remove('checked');
             btnCheck.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        }
+
+        if (bloque) {
+            actualizarFooterEjercicio(bloque);
         }
     });
 
