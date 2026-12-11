@@ -58,13 +58,14 @@ Progressive Web App (PWA) de alto rendimiento para el seguimiento, control y per
   - Cálculo instantáneo de **Puntos DOTS** mediante polinomio de 4º grado para comparación normalizada entre categorías de peso.
 
 ### Control de Versiones y Notas de Parche (Changelog)
-- Botón tipo badge técnico integrado en la cabecera principal (`NOTAS v1.6.0`) con tipografía en números tabulares e icono vectorial.
+- Botón tipo badge técnico integrado en la cabecera principal (`v1.9.0`) con tipografía en números tabulares e icono vectorial.
 - Indicador luminoso en rojo carmesí de versión no leída, sincronizado automáticamente contra `localStorage` (`ultimaVersionLeida` vs `APP_VERSION`).
-- Modal técnico de lectura con desglose cronológico de versiones, fechas y cambios detallados (v1.4.1 actual, v1.4.0, v1.3.0, v1.2.0, v1.1.0 y v1.0.0 inicial).
+- Modal técnico de lectura con desglose cronológico de versiones, fechas y cambios detallados (desde la `v1.0.0` inicial hasta la `v1.9.0` actual).
 
-### Operación 100% Offline y Persistencia Local
+### Operación 100% Offline, Copias de Seguridad y Persistencia Local
 - Almacenamiento local persistente sin necesidad de backend o bases de datos remotas mediante `localStorage`.
-- Service Worker (`sw.js`) con estrategia `Network-First, falling back to Cache` para garantizar funcionamiento en recintos cerrados o sótanos sin conectividad móvil y sincronización automática de nuevas versiones.
+- Exportación e importación de copias de seguridad completas en JSON (`js/backup.js`) con validación de esquema e integridad.
+- Service Worker (`sw.js`) con caché versionado (`ASSETS`) y fallback offline para garantizar funcionamiento en recintos cerrados o sótanos sin conectividad móvil y sincronización automática de nuevas versiones.
 
 ---
 
@@ -74,7 +75,7 @@ El núcleo del software está construido siguiendo principios de bajo acoplamien
 
 - **HTML5 Semántico:** Estructura documental accesible, optimizada para lectores de pantalla y etiquetas meta PWA para entornos móviles.
 - **CSS3 Moderno:** Variables CSS nativas, maquetación flexible (Flexbox y CSS Grid), tipografía numérica de ancho fijo (`tabular-nums`) y adaptación completa a zonas seguras de hardware móvil (`safe-area-inset` para iPhone y Dynamic Island).
-- **JavaScript Vanilla (ES6+):** Programación modular sin frameworks intermedios (sin React, sin Vue, sin transpiladores), manipulación directa del DOM y persistencia sincronizada.
+- **JavaScript Vanilla (ES6+):** Programación modular mediante ES Modules nativos (`import`/`export`) sin frameworks intermedios ni transpiladores, manipulación directa del DOM y persistencia sincronizada.
 - **PWA (Progressive Web App):** Manifiesto estandarizado (`manifest.json`), icono vectorial SVG escalable y Service Worker de ciclo de vida completo con recarga automática (`controllerchange`).
 
 ### Estructura del Proyecto
@@ -88,10 +89,31 @@ PowerApp/
 ├── icons/
 │   └── icon.svg               # Icono vectorial escalable oficial (disco calibrado de 25 kg)
 ├── js/
-│   └── app.js                 # Lógica de negocio, state machine, cálculos 1RM y control de UI
+│   ├── main.js                # Punto de entrada de la app, inicialización y registro del SW
+│   ├── state.js               # Estado compartido (APP) y chips técnicos
+│   ├── utils.js               # Utilidades generales (formato, saneamiento, IDs)
+│   ├── formulas.js            # Cálculos de e1RM, %1RM, IPF GL, DOTS y carga de discos
+│   ├── storage.js             # Persistencia sincronizada en localStorage
+│   ├── catalogo.js            # Carga y búsqueda del catálogo de ejercicios
+│   ├── changelog.js           # Control de versión (APP_VERSION) y notas de parche
+│   ├── backup.js              # Exportación, validación e importación de copias de seguridad
+│   ├── marcas.js              # Gestión de 1RM y calculadora de coeficientes
+│   ├── calc-discos.js         # Calculadora visual de carga de barra
+│   ├── competicion.js         # Planificador de tarima (Meet Day)
+│   ├── evolucion.js           # Gráficas vectoriales de tendencia de fuerza
+│   ├── modo-app.js            # Selector de modo Powerlifting / Gimnasio
+│   ├── pwa.js                 # Flujo de instalación PWA (Android e iOS)
+│   ├── constructor.js         # Constructor y editor de rutinas
+│   ├── cronometro.js          # Cronómetro de descanso, Web Audio API y Wake Lock
+│   ├── entrenamiento.js       # Seguimiento de sesión en vivo e historial de cargas
+│   ├── historial.js           # Visor y editor retrospectivo de sesiones
+│   └── ui/                    # Componentes base de interfaz (toast, confirmar, navegación, steppers, modales)
+├── tests/                     # Suite de tests con node:test
+├── tools/                     # Utilidades de desarrollo (serve.mjs, check-imports.mjs, smoke.mjs)
 ├── index.html                 # Estructura documental SPA y contenedores modales
 ├── manifest.json              # Configuración PWA standalone para Android e iOS
-├── sw.js                      # Service Worker con estrategia Network-First y fallback offline
+├── sw.js                      # Service Worker con caché versionado (ASSETS) y fallback offline
+├── .vercelignore              # Exclusión de tests/, tools/ y docs/ en despliegues
 ├── LICENSE                    # Términos de propiedad intelectual y licencia propietaria
 └── README.md                  # Documentación técnica del proyecto
 ```

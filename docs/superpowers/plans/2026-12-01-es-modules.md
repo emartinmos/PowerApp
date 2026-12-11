@@ -1,5 +1,7 @@
 # Migración de `js/app.js` a ES Modules — Plan de implementación
 
+> **Estado:** Completado e integrado en `main` (`v1.9.0`, commit `fcbcb0b`).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Dividir el monolito `js/app.js` (~5.700 líneas, 140 funciones) en módulos ES nativos con una responsabilidad cada uno, sin cambiar el comportamiento de la app.
@@ -98,8 +100,8 @@ Reglas de `check-imports`. Antes de analizar se quitan los comentarios `//` y `/
 - `top-level` (WARN): una línea en la columna 0 que no es declaración, `import`/`export`, comentario, `}`/`];`/`};` ni línea vacía. Se ignora en `main.js`.
 - `deuda` (WARN): un import cuyo destino es `app.js`.
 
-- [ ] **Step 1:** Crear la rama: `git checkout -b refactor/es-modules`.
-- [ ] **Step 2: Escribir el test que falla**, `tests/check-imports.test.js`:
+- [x] **Step 1:** Crear la rama: `git checkout -b refactor/es-modules`.
+- [x] **Step 2: Escribir el test que falla**, `tests/check-imports.test.js`:
 
 ```js
 import { test } from 'node:test';
@@ -115,21 +117,21 @@ test('top-level', () => assert.deepEqual(reglas('top-level'), ['top-level:arranc
 ```
 
 Fixtures: `a.js` exporta `sumar` y `let contador`. En `ok/b.js`, `sumar` se importa y se usa dentro de un handler y `.sumar` aparece como propiedad. En `falta-import/b.js`, `sumar()` se llama dentro de un `addEventListener` sin importarla. En `reasigna/b.js`, se importa `contador` y se hace `contador = 1`. En `top-level/b.js` hay una línea `arrancar();` en la columna 0.
-- [ ] **Step 3:** Ejecutar `node --test "tests/**/*.test.js"` → FAIL (no existe el módulo `check-imports.mjs`).
-- [ ] **Step 4:** Implementar `tools/check-imports.mjs`, `tools/serve.mjs` y `tools/smoke.mjs` con las interfaces de arriba. Añadir la línea `dataset.appListo` a `initApp`. Crear `.vercelignore`.
-- [ ] **Step 5:** Ejecutar `node --test "tests/**/*.test.js"` → PASS (4 tests).
-- [ ] **Step 6:** Ejecutar `node tools/smoke.mjs` → `SMOKE OK`. Después añadir temporalmente `throw new Error('smoke')` al final de `initApp`, ejecutar de nuevo (→ FAIL que muestra la línea `Uncaught Error: smoke`) y quitarlo.
-- [ ] **Step 7:** Commit: `chore: herramientas de verificación para la migración a ES Modules`.
+- [x] **Step 3:** Ejecutar `node --test "tests/**/*.test.js"` → FAIL (no existe el módulo `check-imports.mjs`).
+- [x] **Step 4:** Implementar `tools/check-imports.mjs`, `tools/serve.mjs` y `tools/smoke.mjs` con las interfaces de arriba. Añadir la línea `dataset.appListo` a `initApp`. Crear `.vercelignore`.
+- [x] **Step 5:** Ejecutar `node --test "tests/**/*.test.js"` → PASS (4 tests).
+- [x] **Step 6:** Ejecutar `node tools/smoke.mjs` → `SMOKE OK`. Después añadir temporalmente `throw new Error('smoke')` al final de `initApp`, ejecutar de nuevo (→ FAIL que muestra la línea `Uncaught Error: smoke`) y quitarlo.
+- [x] **Step 7:** Commit: `chore: herramientas de verificación para la migración a ES Modules`.
 
 ### Task 2: Cargar `app.js` como módulo
 
 **Files:** Modify: `index.html` (`<script src="js/app.js">` → `<script type="module" src="js/app.js">`).
 
-- [ ] **Step 1:** Cambiar la etiqueta `<script>`.
-- [ ] **Step 2:** `node tools/smoke.mjs` → `SMOKE OK`. Si falla por modo estricto, corregir solo esa línea (declarar la variable) y anotarlo en el mensaje del commit.
-- [ ] **Step 3:** `node tools/check-imports.mjs js` → anotar los avisos `top-level` de `app.js`. Esa es la lista de sentencias que en la Task 8 deben acabar en `main.js`.
-- [ ] **Step 4:** Checklist manual M1–M10 completa (el modo estricto afecta a todo).
-- [ ] **Step 5:** Commit: `refactor: cargar app.js como ES module`.
+- [x] **Step 1:** Cambiar la etiqueta `<script>`.
+- [x] **Step 2:** `node tools/smoke.mjs` → `SMOKE OK`. Si falla por modo estricto, corregir solo esa línea (declarar la variable) y anotarlo en el mensaje del commit.
+- [x] **Step 3:** `node tools/check-imports.mjs js` → anotar los avisos `top-level` de `app.js`. Esa es la lista de sentencias que en la Task 8 deben acabar en `main.js`.
+- [x] **Step 4:** Checklist manual M1–M10 completa (el modo estricto afecta a todo).
+- [x] **Step 5:** Commit: `refactor: cargar app.js como ES module`.
 
 ### Task 3: Módulos puros (`utils.js`, `formulas.js`)
 
@@ -137,7 +139,7 @@ Fixtures: `a.js` exporta `sumar` y `let contador`. En `ok/b.js`, `sumar` se impo
 
 **Interfaces — Produces:** las exportaciones de la tabla, con firmas idénticas a las actuales (p. ej. `calcularCargaDiscos(pesoObjetivo, pesoBarra = 20, pesoCollarines = 5) → {pesoObjetivo, pesoBase, porLado, pesoTotalEfectivo, discosPorLado[]}`).
 
-- [ ] **Step 1: Tests de caracterización.** Los valores salen del código actual, medidos el 01/12/2026:
+- [x] **Step 1: Tests de caracterización.** Los valores salen del código actual, medidos el 01/12/2026:
 
 ```js
 // tests/formulas.test.js
@@ -165,11 +167,11 @@ assert.equal(normalizarTexto('Sentadilla Búlgara'), 'sentadilla bulgara');
 assert.match(generarId(), /^[a-z0-9]{10,}$/);
 ```
 
-- [ ] **Step 2:** `node --test "tests/**/*.test.js"` → FAIL (los módulos no existen).
-- [ ] **Step 3:** Mover las funciones a `js/utils.js` y `js/formulas.js` con `export`, borrarlas de `app.js` y añadir allí el `import`.
-- [ ] **Step 4:** Tests en verde, `check-imports` sin `ERROR` y `smoke` en verde.
-- [ ] **Step 5:** Checklist manual M2, M5.
-- [ ] **Step 6:** Commit: `refactor: extraer utils.js y formulas.js`.
+- [x] **Step 2:** `node --test "tests/**/*.test.js"` → FAIL (los módulos no existen).
+- [x] **Step 3:** Mover las funciones a `js/utils.js` y `js/formulas.js` con `export`, borrarlas de `app.js` y añadir allí el `import`.
+- [x] **Step 4:** Tests en verde, `check-imports` sin `ERROR` y `smoke` en verde.
+- [x] **Step 5:** Checklist manual M2, M5.
+- [x] **Step 6:** Commit: `refactor: extraer utils.js y formulas.js`.
 
 ### Task 4: Capa de datos (`state.js`, `storage.js`, `catalogo.js`)
 
@@ -177,7 +179,7 @@ assert.match(generarId(), /^[a-z0-9]{10,}$/);
 
 **Interfaces — Consumes:** `utils.js`. **Produces:** las exportaciones de la tabla. `APP` sigue siendo un único objeto mutable compartido (`export const APP = {…}`).
 
-- [ ] **Step 1: Test.** Antes del import se instala un `localStorage` falso en `globalThis`: una clase con `getItem`/`setItem`/`removeItem`/`key`/`length` sobre un `Map`.
+- [x] **Step 1: Test.** Antes del import se instala un `localStorage` falso en `globalThis`: una clase con `getItem`/`setItem`/`removeItem`/`key`/`length` sobre un `Map`.
 
 ```js
 guardarRutinas([{ id: 'r1', nombre: 'A' }]);
@@ -188,11 +190,11 @@ assert.equal(LS_KEYS.RUTINAS, 'pl_rutinas');
 assert.equal(obtenerSexoAtleta(), 'M');
 ```
 
-- [ ] **Step 2:** Ejecutar → FAIL.
-- [ ] **Step 3:** Mover el código. `guardarLocalStorage` llama a `mostrarToast`, que aún vive en `app.js`: importarlo de `'./app.js'` (deuda temporal; se salda en la Task 5).
-- [ ] **Step 4:** Tests, `check-imports` y `smoke` en verde.
-- [ ] **Step 5:** Checklist manual M1, M3, M5.
-- [ ] **Step 6:** Commit: `refactor: extraer state.js, storage.js y catalogo.js`.
+- [x] **Step 2:** Ejecutar → FAIL.
+- [x] **Step 3:** Mover el código. `guardarLocalStorage` llama a `mostrarToast`, que aún vive en `app.js`: importarlo de `'./app.js'` (deuda temporal; se salda en la Task 5).
+- [x] **Step 4:** Tests, `check-imports` y `smoke` en verde.
+- [x] **Step 5:** Checklist manual M1, M3, M5.
+- [x] **Step 6:** Commit: `refactor: extraer state.js, storage.js y catalogo.js`.
 
 ### Task 5: Base de interfaz, changelog y backup
 
@@ -200,7 +202,7 @@ assert.equal(obtenerSexoAtleta(), 'M');
 
 **Interfaces — Produces:** las exportaciones de la tabla, más `validarBackup(backup) → string|null`, `exportarDatos()` e `inicializarBackup()`. `navegarA` probablemente llama a renders que siguen en `app.js`; se importan de allí como deuda temporal.
 
-- [ ] **Step 1: Test** con el `localStorage` falso de la Task 4:
+- [x] **Step 1: Test** con el `localStorage` falso de la Task 4:
 
 ```js
 const ok = { formato: 'powerapp-backup', version: 1, datos: { pl_rutinas: '[]' } };
@@ -212,20 +214,20 @@ assert.equal(validarBackup({ ...ok, datos: { pl_historial: '{}' } }), 'La copia 
 assert.equal(validarBackup({ ...ok, datos: { pl_rutinas: '{roto' } }), 'La copia de seguridad está dañada');
 ```
 
-- [ ] **Step 2:** Ejecutar → FAIL.
-- [ ] **Step 3:** Mover el código. `toastTimeout` y los flags `_xInicializado` se quedan privados en su módulo.
-- [ ] **Step 4:** Tests, `check-imports` (la deuda de `storage.js` debe haber desaparecido) y `smoke` en verde.
-- [ ] **Step 5:** Checklist manual M8, M9 y navegación entre las 4 pestañas.
-- [ ] **Step 6:** Commit: `refactor: extraer módulos de UI base, changelog y backup`.
+- [x] **Step 2:** Ejecutar → FAIL.
+- [x] **Step 3:** Mover el código. `toastTimeout` y los flags `_xInicializado` se quedan privados en su módulo.
+- [x] **Step 4:** Tests, `check-imports` (la deuda de `storage.js` debe haber desaparecido) y `smoke` en verde.
+- [x] **Step 5:** Checklist manual M8, M9 y navegación entre las 4 pestañas.
+- [x] **Step 6:** Commit: `refactor: extraer módulos de UI base, changelog y backup`.
 
 ### Task 6: Funcionalidades independientes
 
 **Files:** Create: `js/marcas.js`, `js/calc-discos.js`, `js/competicion.js`, `js/evolucion.js`, `js/modo-app.js`. Modify: `js/app.js`.
 
-- [ ] **Step 1:** Mover las secciones según la tabla, con sus `let _xInicializado`.
-- [ ] **Step 2:** `check-imports` sin `ERROR` y `smoke` en verde. Este refactor no lleva tests nuevos: es DOM puro y lo cubren el smoke y la checklist.
-- [ ] **Step 3:** Checklist manual M3, M5, M6, M7, M9 (cambio de modo).
-- [ ] **Step 4:** Commit: `refactor: extraer marcas, calculadora de discos, competición, evolución y modo app`.
+- [x] **Step 1:** Mover las secciones según la tabla, con sus `let _xInicializado`.
+- [x] **Step 2:** `check-imports` sin `ERROR` y `smoke` en verde. Este refactor no lleva tests nuevos: es DOM puro y lo cubren el smoke y la checklist.
+- [x] **Step 3:** Checklist manual M3, M5, M6, M7, M9 (cambio de modo).
+- [x] **Step 4:** Commit: `refactor: extraer marcas, calculadora de discos, competición, evolución y modo app`.
 
 ### Task 7: Constructor, cronómetro, entrenamiento e historial
 
@@ -233,7 +235,7 @@ assert.equal(validarBackup({ ...ok, datos: { pl_rutinas: '{roto' } }), 'La copia
 
 Estos módulos se llaman entre sí, y los ciclos de import están permitidos porque ningún módulo ejecuta nada al cargarse. Los `let` de la Parte 2 (`categoriaFiltroModal`, `busquedaFiltroModal`, `ejercicioSeleccionadoParaConfig`, `indexEjercicioEnEdicion`) y de la Parte 3 (`audioCtxGlobal`, `wakeLockSentinel`) se quedan en su módulo. Si `reasigna-import` los señala, pasan a ser propiedades de `APP`.
 
-- [ ] **Step 1: Test:**
+- [x] **Step 1: Test:**
 
 ```js
 assert.equal(generarNombreDuplicado('Bloque A - Semana 1'), 'Bloque A - Semana 2');
@@ -242,26 +244,26 @@ assert.equal(generarNombreDuplicado('Fuerza'), 'Fuerza (Copia)');
 assert.equal(generarNombreDuplicado(''), 'Plantilla (Copia)');
 ```
 
-- [ ] **Step 2:** Ejecutar → FAIL.
-- [ ] **Step 3:** Mover el código según la tabla. `inicializarParte3` se queda en `app.js` (en la Task 8 pasa a `main.js`).
-- [ ] **Step 4:** Tests, `check-imports` y `smoke` en verde.
-- [ ] **Step 5:** Checklist manual M1, M2, M3, M4 completa.
-- [ ] **Step 6:** Commit: `refactor: extraer constructor, cronómetro, entrenamiento e historial`.
+- [x] **Step 2:** Ejecutar → FAIL.
+- [x] **Step 3:** Mover el código según la tabla. `inicializarParte3` se queda en `app.js` (en la Task 8 pasa a `main.js`).
+- [x] **Step 4:** Tests, `check-imports` y `smoke` en verde.
+- [x] **Step 5:** Checklist manual M1, M2, M3, M4 completa.
+- [x] **Step 6:** Commit: `refactor: extraer constructor, cronómetro, entrenamiento e historial`.
 
 ### Task 8: `main.js`, PWA y Service Worker
 
 **Files:** Create: `js/main.js`, `js/pwa.js`, `tests/sw-assets.test.js`. Delete: `js/app.js`. Modify: `index.html` (`<script type="module" src="js/main.js">`), `sw.js` (solo `ASSETS`), `CLAUDE.md` (las referencias a `js/app.js` pasan a `js/`; las constantes de versión viven en `js/changelog.js`).
 
-- [ ] **Step 1: Test:** `tests/sw-assets.test.js` lee `sw.js`, extrae el array `ASSETS` y comprueba que contiene `./js/<ruta>` para cada archivo `.js` bajo `js/` (recorrido recursivo con `fs.readdirSync(…, { recursive: true })`) y que no contiene `./js/app.js`.
-- [ ] **Step 2:** Ejecutar → FAIL.
-- [ ] **Step 3:** Crear `main.js` con `initApp`, `inicializarParte3`, el registro del SW y el arranque por `readyState`. Mover la sección 17 a `pwa.js`. Borrar `app.js`. Actualizar `ASSETS`, `index.html` y `CLAUDE.md`.
-- [ ] **Step 4:** Tests en verde. En `check-imports` no puede quedar ningún `ERROR`, `deuda` ni `top-level` fuera de `main.js`. `smoke` en verde.
-- [ ] **Step 5:** Checklist manual M1–M10 completa.
-- [ ] **Step 6:** Commit: `refactor: main.js como punto de entrada y eliminar app.js`.
+- [x] **Step 1: Test:** `tests/sw-assets.test.js` lee `sw.js`, extrae el array `ASSETS` y comprueba que contiene `./js/<ruta>` para cada archivo `.js` bajo `js/` (recorrido recursivo con `fs.readdirSync(…, { recursive: true })`) y que no contiene `./js/app.js`.
+- [x] **Step 2:** Ejecutar → FAIL.
+- [x] **Step 3:** Crear `main.js` con `initApp`, `inicializarParte3`, el registro del SW y el arranque por `readyState`. Mover la sección 17 a `pwa.js`. Borrar `app.js`. Actualizar `ASSETS`, `index.html` y `CLAUDE.md`.
+- [x] **Step 4:** Tests en verde. En `check-imports` no puede quedar ningún `ERROR`, `deuda` ni `top-level` fuera de `main.js`. `smoke` en verde.
+- [x] **Step 5:** Checklist manual M1–M10 completa.
+- [x] **Step 6:** Commit: `refactor: main.js como punto de entrada y eliminar app.js`.
 
 ### Task 9: Release
 
-- [ ] **Step 1: Pausa obligatoria (CLAUDE.md §4):** preguntar al usuario: "¿Quieres que redacte las nuevas features añadidas y las insertes en el apartado de Notas de Parche?". Propuesta: v1.9.0, nota de cara al usuario "mantenimiento interno, sin cambios visibles", nuevo `CACHE_NAME`.
-- [ ] **Step 2:** Con la confirmación, actualizar `APP_VERSION` y `NOTAS_DE_PARCHE` en `js/changelog.js`, `CACHE_NAME` en `sw.js` y el badge de `index.html`.
-- [ ] **Step 3:** `smoke` y tests en verde. Subir la rama y probar M1–M10 en la preview de Vercel desde el iPhone, incluido M10 y la actualización desde una instalación con v1.8.1.
-- [ ] **Step 4:** Merge a `main` y push (con el OK del usuario).
+- [x] **Step 1: Pausa obligatoria (CLAUDE.md §4):** preguntar al usuario: "¿Quieres que redacte las nuevas features añadidas y las insertes en el apartado de Notas de Parche?". Propuesta: v1.9.0, nota de cara al usuario "mantenimiento interno, sin cambios visibles", nuevo `CACHE_NAME`.
+- [x] **Step 2:** Con la confirmación, actualizar `APP_VERSION` y `NOTAS_DE_PARCHE` en `js/changelog.js`, `CACHE_NAME` en `sw.js` y el badge de `index.html`.
+- [x] **Step 3:** `smoke` y tests en verde. Subir la rama y probar M1–M10 en la preview de Vercel desde el iPhone, incluido M10 y la actualización desde una instalación con v1.8.1.
+- [x] **Step 4:** Merge a `main` y push (con el OK del usuario).

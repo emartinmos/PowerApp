@@ -24,10 +24,6 @@
 - **Para qué sirve:** `localStorage` es síncrono y está limitado a aproximadamente 5 MB. La transición a IndexedDB (como paso intermedio o previo a la migración a SQL) garantiza almacenamiento virtualmente ilimitado y operaciones asíncronas no bloqueantes.
 - **Nivel de dificultad:** Medio.
 
-### 2.2 Modularización de Código mediante ES Modules (ESM)
-- **Para qué sirve:** Descomponer el archivo monolítico `js/app.js` en submódulos especializados e independientes (`state.js`, `storage.js`, `formulas.js`, `workout-engine.js`, `pwa.js`, `ui-renderer.js`). Facilita el mantenimiento, evita acoplamientos y demuestra aplicación rigurosa de principios de arquitectura de software.
-- **Nivel de dificultad:** Medio.
-
 ### 2.3 Patrón Repositorio y Validación Estricta de Esquemas
 - **Para qué sirve:** Aislar la lógica de negocio de la implementación del motor de persistencia. Define interfaces formales para operaciones CRUD sobre sesiones, rutinas y marcas, validando la integridad de los datos mediante esquemas antes de confirmar cualquier escritura.
 - **Nivel de dificultad:** Medio.
@@ -39,3 +35,11 @@
 ### 2.5 Gestor de Estado Unidireccional con Patrón Pub/Sub y Soporte Deshacer (Undo)
 - **Para qué sirve:** Reemplazar las mutaciones directas sobre el objeto global por un gestor de eventos (`dispatch -> reducer -> state -> notify`), aportando trazabilidad total de eventos en consola y facilitando acciones de recuperación inmediata (por ejemplo, deshacer un borrado accidental de serie).
 - **Nivel de dificultad:** Alto.
+
+---
+
+## 3. Propuestas Completadas
+
+### 2.2 Modularización de Código mediante ES Modules (ESM) *(Completada en v1.9.0)*
+- **Qué se implementó:** Descomposición completa de `js/app.js` en módulos ES nativos especializados bajo `js/` y `js/ui/` con punto de entrada en `js/main.js`, scripts de verificación en `tools/` y tests en `tests/` (según el plan en `docs/superpowers/plans/2026-12-01-es-modules.md`).
+- **Nivel de dificultad:** Medio.
